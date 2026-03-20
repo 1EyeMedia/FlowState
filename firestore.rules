@@ -1,0 +1,85 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // ===============================================================
+    // Helper Functions
+    // ===============================================================
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+    
+    function isDocOwner() {
+      return isAuthenticated() && request.auth.uid == resource.data.userId;
+    }
+
+    function hasRequiredFields(fields) {
+      return request.resource.data.keys().hasAll(fields);
+    }
+
+    function hasOnlyAllowedFields(fields) {
+      return request.resource.data.keys().hasOnly(fields);
+    }
+
+    function areImmutableFieldsUnchanged(fields) {
+      return !request.resource.data.diff(resource.data).affectedKeys().hasAny(fields);
+    }
+
+    function isAdmin() {
+      return isAuthenticated() && 
+             (get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'admin' ||
+              (request.auth.token.email == "studystream2170@gmail.com" && request.auth.token.email_verified == true));
+    }
+
+    // ===============================================================
+    // Domain Validators
+    // ===============================================================
+    
+    function isValidFolder(data) {
+      return hasOnlyAllowedFields(['name', 'userId', 'createdAt']) &&
+             hasRequiredFields(['name', 'userId', 'createdAt']) &&
+             data.name is string && data.name.size() > 0 && data.name.size() <= 100 &&
+             data.userId == request.auth.uid &&
+             data.createdAt is string;
+    }
+
+    function isValidSheet(data) {
+      return hasOnlyAllowedFields(['name', 'userId', 'folderId', 'startQ', 'endQ', 'answers', 'timers', 'grading', 'totalTime', 'isFinished', 'createdAt', 'updatedAt']) &&
+             hasRequiredFields(['name', 'userId', 'startQ', 'endQ', 'createdAt', 'updatedAt']) &&
+             data.name is string && data.name.size() > 0 && data.name.size() <= 100 &&
+             data.userId == request.auth.uid &&
+             (data.folderId == null || data.folderId is string) &&
+             data.startQ is int && data.startQ >= 0 &&
+             data.endQ is int && data.endQ >= data.startQ &&
+             data.totalTime is number &&
+             (data.isFinished == null || data.isFinished is bool) &&
+             data.answers is map && data.answers.size() <= 1000 &&
+             data.timers is map && data.timers.size() <= 1000 &&
+             data.grading is map && data.grading.size() <= 1000 &&
+             data.createdAt is string &&
+             data.updatedAt is string;
+    }
+
+    // ===============================================================
+    // Rules
+    // ===============================================================
+    
+    match /folders/{folderId} {
+      allow read: if isDocOwner() || isAdmin();
+      allow create: if isAuthenticated() && isValidFolder(request.resource.data) && (request.resource.data.userId == request.auth.uid || isAdmin());
+      allow update: if (isDocOwner() || isAdmin()) && isValidFolder(request.resource.data) && areImmutableFieldsUnchanged(['userId', 'createdAt']);
+      allow delete: if isDocOwner() || isAdmin();
+    }
+
+    match /sheets/{sheetId} {
+      allow read: if isDocOwner() || isAdmin();
+      allow create: if isAuthenticated() && isValidSheet(request.resource.data) && (request.resource.data.userId == request.auth.uid || isAdmin());
+      allow update: if (isDocOwner() || isAdmin()) && isValidSheet(request.resource.data) && areImmutableFieldsUnchanged(['userId', 'createdAt', 'startQ', 'endQ']);
+      allow delete: if isDocOwner() || isAdmin();
+    }
+
+    match /users/{userId} {
+      allow read: if isAuthenticated() && (request.auth.uid == userId || isAdmin());
+      allow write: if isAdmin();
+    }
+  }
+}

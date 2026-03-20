@@ -1,0 +1,45 @@
+{
+  "entities": {
+    "Folder": {
+      "title": "Folder",
+      "description": "A container for answer sheets, organized by subject or chapter.",
+      "type": "object",
+      "properties": {
+        "name": { "type": "string", "description": "The name of the folder (e.g., 'Physics', 'Chapter 1')." },
+        "userId": { "type": "string", "description": "The ID of the user who owns this folder." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "When the folder was created." }
+      },
+      "required": ["name", "userId", "createdAt"]
+    },
+    "Sheet": {
+      "title": "Sheet",
+      "description": "An answer sheet containing question responses and timing data.",
+      "type": "object",
+      "properties": {
+        "folderId": { "type": "string", "description": "The ID of the folder this sheet belongs to." },
+        "userId": { "type": "string", "description": "The ID of the user who owns this sheet." },
+        "name": { "type": "string", "description": "The name of the sheet." },
+        "startQ": { "type": "integer", "description": "The starting question number." },
+        "endQ": { "type": "integer", "description": "The ending question number." },
+        "answers": { "type": "object", "description": "Map of question number to user answer string." },
+        "timers": { "type": "object", "description": "Map of question number to time spent in seconds." },
+        "grading": { "type": "object", "description": "Map of question number to grading status ('correct', 'wrong')." },
+        "totalTime": { "type": "integer", "description": "Total session time in seconds." },
+        "isFinished": { "type": "boolean", "description": "Whether the sheet has been marked as finished." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "When the sheet was created." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "When the sheet was last updated." }
+      },
+      "required": ["folderId", "userId", "name", "startQ", "endQ", "createdAt", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/folders/{folderId}": {
+      "schema": "Folder",
+      "description": "User-created folders for organization."
+    },
+    "/sheets/{sheetId}": {
+      "schema": "Sheet",
+      "description": "Answer sheets stored within folders."
+    }
+  }
+}
